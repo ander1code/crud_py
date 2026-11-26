@@ -1,90 +1,141 @@
 from abc import ABC, abstractmethod
+from datetime import date
 
 class Person(ABC):
+
+    def __init__(
+            self, 
+            id: int = 0, 
+            name: str = '', 
+            email: str = '', 
+            status: bool = True,
+        ):
+        self._id = id
+        self._name = name
+        self._email = email
+        self._status = status
+        
     @property
-    @abstractmethod
-    def Id(self):
-        pass
-
-    @Id.setter
-    @abstractmethod
-    def Id(self, value):
-        pass
-
-    @property
-    @abstractmethod
-    def Name(self):
-        pass
-
-    @Name.setter
-    @abstractmethod
-    def Name(self, value):
-        pass
-
-    @property
-    @abstractmethod
-    def Email(self):
-        pass
-
-    @Email.setter
-    @abstractmethod
-    def Email(self, value):
-        pass
-
-
-class NaturalPerson(Person):
-    def __init__(self, Id=None, Name=None, Email=None, Salary=None, Birthday=None, Gender=None):
-        self._id = Id
-        self._name = Name
-        self._email = Email
-        self._salary = Salary
-        self._birthday = Birthday
-        self._gender = Gender
-
-    @property
-    def Id(self):
+    def id(self) -> int:
         return self._id
-
-    @Id.setter
-    def Id(self, value):
-        self._id = value
-
+    
+    @id.setter
+    def id(self, id: int) -> None:
+        self._id = id        
+    
     @property
-    def Name(self):
+    def name(self) -> str:
         return self._name
-
-    @Name.setter
-    def Name(self, value):
-        self._name = value
-
-    @property
-    def Email(self):
+    
+    @name.setter
+    def name(self, name: str) -> None:
+        self._name = name    
+    
+    @property  
+    def email(self) -> str:
         return self._email
-
-    @Email.setter
-    def Email(self, value):
-        self._email = value
-
+    
+    @email.setter
+    def email(self, email: str) -> None:
+        self._email = email    
+    
     @property
-    def Salary(self):
-        return self._salary
-
-    @Salary.setter
-    def Salary(self, value):
-        self._salary = value
-
+    def status(self) -> bool:
+        return self._status
+    
+    @status.setter
+    def status(self, status: bool) -> None:
+        self._status = status    
+        
+    @abstractmethod
+    def __str__(self) -> str:
+        return (
+            f"ID: {self.id}, "
+            f"Name: {self.name}, " 
+            f"E-mail: {self.email}, "
+            f"Status: {self.status} "
+        )
+    
+class NaturalPerson(Person):
+    
+    def __init__(
+            self, 
+            id: int = 0, 
+            name: str = '', 
+            email: str = '', 
+            status: bool = True, 
+            cpf: str = '', 
+            salary: float = 0.00, 
+            birthday: date = None, 
+            gender: str = '',
+        ):
+        super().__init__(id, name, email, status)
+        self.__cpf = cpf
+        self.__salary = salary
+        self.__birthday = birthday
+        self.__gender = gender
+        
     @property
-    def Birthday(self):
-        return self._birthday
-
-    @Birthday.setter
-    def Birthday(self, value):
-        self._birthday = value
-
+    def cpf(self) -> str:
+        return self.__cpf
+    
+    @cpf.setter
+    def cpf(self, cpf: str) -> None:
+        self.__cpf = cpf     
+        
     @property
-    def Gender(self):
-        return self._gender
+    def salary(self) -> float:
+        return self.__salary
+    
+    @salary.setter
+    def salary(self, salary: float) -> None:
+        self.__salary = salary    
+        
+    @property
+    def birthday(self) -> date:
+        return self.__birthday
+    
+    @birthday.setter
+    def birthday(self, birthday: date) -> None:
+        self.__birthday = birthday     
+        
+    @property
+    def gender(self) -> str:
+        return self.__gender
+    
+    @gender.setter
+    def gender(self, gender: str) -> None:
+        self.__gender = gender    
+        
+    def __str__(self) -> str:
+        return (
+            f"{super().__str__()}, " 
+            f"CPF: {self.cpf}, " 
+            f"Salary: {self.salary}, "
+            f"Gender: {self.gender} "
+        )    
 
-    @Gender.setter
-    def Gender(self, value):
-        self._gender = value
+
+class LegalPerson(Person):
+    
+    def __init__(
+            self, 
+            id: int, 
+            name: str, 
+            email: str, 
+            status: bool, 
+            cnpj: str
+        ):
+        super().__init__(id, name, email, status)
+        self.__cnpj = cnpj
+        
+    @property
+    def cnpj(self):
+        return self.__cnpj
+    
+    @cnpj.setter
+    def cnpj(self, cnpj: str):
+        self.__cnpj = cnpj   
+        
+    def __str__(self):
+        return f"{super().__str__()}, CNPJ: {self.cnpj}"          

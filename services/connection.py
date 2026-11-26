@@ -1,29 +1,29 @@
 ﻿import sqlite3
 import os
+from sqlite3 import Connection
 
 class ConnectionFactory:
-    _base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'database'))
-    _database = os.path.join(_base_dir, 'database.sqlite3')
-    _connection = None
-
-    @classmethod
-    def get_connection(cls):
-        if cls._connection is None:
+    __path = os.path.normpath(os.path.join(os.path.abspath(__file__), "..", "..", "database",  "database.db"))
+    __instance = None
+    __conn: Connection = None
+    
+    def __new__(cls):
+        if ConnectionFactory.__instance is None:
+            ConnectionFactory.__instance = super().__new__(cls)
+        return ConnectionFactory.__instance
+    
+    def get_connection(self) -> Connection:
+        if self.__conn is None:
             try:
-                cls._connection = sqlite3.connect(cls._database)
-                cls._connection.row_factory = sqlite3.Row
+                self.__conn = sqlite3.connect(f'{ConnectionFactory.__path}', autocommit=False)
             except sqlite3.Error as e:
                 print(f"Error connecting to database: {e}")
                 return None
-        return cls._connection
+        return self.__conn
 
-    @classmethod
-    def get_cursor(cls):
-        conn = cls.get_connection()
-        return conn.cursor() if conn else None
+    def close_connection(self) -> None:
+        if self.__conn:
+            self.__conn.close()
+            self.__conn = None
+            
 
-    @classmethod
-    def close_connection(cls):
-        if cls._connection:
-            cls._connection.close()
-            cls._connection = None

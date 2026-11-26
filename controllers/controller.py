@@ -1,222 +1,228 @@
-﻿from services.connection import ConnectionFactory
-from models.models import NaturalPerson
+﻿import sqlite3
+from sqlite3 import Cursor
+from services.connection import ConnectionFactory
+from models.models import NaturalPerson, LegalPerson
+from datetime import datetime
 
 class Controller(object):
-
-    def __init__(self, pp):
-        self.__conn = ConnectionFactory.get_connection()
-        self.__pp = pp
-
-    def __insert_person(self, name, email):
+    
+    def __init__(self, np: NaturalPerson=None, lp: LegalPerson=None):
+        self.__np = np
+        self.__lp = lp
+        self.__conn = ConnectionFactory().get_connection() if self.__np != None or self.__lp != None else None
+    
+    def __insert_person(self) -> int: 
         try:
-            curs = self.__conn.cursor()
-            curs.execute(
-                "INSERT INTO PERSON (NAME, EMAIL) VALUES (:NAME, :EMAIL)",
-                {"NAME": name, "EMAIL": email}
+            cursor: Cursor  = self.__conn.cursor()
+            cursor.execute(
+                'INSERT INTO PERSON (NAME, EMAIL, STATUS) VALUES (?, ?, ?)', 
+                (self.__np.name, self.__np.email, 'A' if self.__np.status else 'I',)
             )
-            self.__conn.commit()
-            return curs.lastrowid
-        except Exception as e:
-            print(f"__insert_person error: {e}")
-            return -1
-
-    def __insert_natural_person(self, person_id, salary, birthday, gender):
-        try:
-            curs = self.__conn.cursor()
-            curs.execute(
-                'INSERT INTO NATURALPERSON (PERSON_ID, SALARY, BIRTHDAY, GENDER) VALUES (:PERSON_ID, :SALARY, :BIRTHDAY, :GENDER)',
-                {
-                    "PERSON_ID": person_id,
-                    "SALARY": salary,
-                    "BIRTHDAY": birthday,
-                    "GENDER": gender
-                }
-            )
-            return 1
-        except Exception as e:
-            print(f"__insert_natural_person error: {e}")
-            return -1
-
-    def insert_natural_person(self):
-        try:
-            person_id = self.__insert_person(self.__pp.Name, self.__pp.Email)
-            if person_id == -1:
-                self.__conn.rollback()
-                return -1
-
-            result = self.__insert_natural_person(
-                person_id,
-                self.__pp.Salary,
-                self.__pp.Birthday,
-                self.__pp.Gender
-            )
-            if result != 1:
-                self.__conn.rollback()
-                return -1
-
-            self.__conn.commit()
-            return 1
-        except Exception as e:
-            print(f"insert_natural_person error: {e}")
+            return cursor.lastrowid
+        except sqlite3.Error as error:
+            print(f'Error: {error}')
             self.__conn.rollback()
-            return -1
-
-    def is_email_not_registered(self):
+            return False
+    
+    def __insert_natural_person(self, person_id) -> int: 
         try:
-            curs = self.__conn.cursor()
-            curs.execute(
-                'SELECT 1 FROM PERSON WHERE EMAIL = :EMAIL LIMIT 1',
-                {"EMAIL": self.__pp.Email}
+            cursor: Cursor  = self.__conn.cursor()
+            cursor.execute('INSERT INTO NATURAL_PERSON (PERSON_ID, CPF, SALARY, BIRTHDAY, GENDER) VALUES (?, ?, ?, ?, ?)', 
+                (
+                    person_id, 
+                    self.__np.cpf, 
+                    self.__np.salary, 
+                    datetime.strftime(self.__np.birthday, '%Y-%m-%d'),
+                    self.__np.gender
+                ,)
             )
-            result = curs.fetchone()
-            return result is None  
-        except Exception as e:
-            print(f"is_email_not_registered error: {e}")
-            return False  
-
-    def __edit_person(self, id, name, email):
-        try:
-            curs = self.__conn.cursor()
-            curs.execute(
-                "UPDATE PERSON SET NAME = :NAME, EMAIL = :EMAIL WHERE ID = :ID",
-                {"NAME": name, "EMAIL": email, "ID": id}
-            )
-            return 1
-        except Exception as e:
-            print(f"__edit_person error: {e}")
-            return -1
-
-    def __edit_natural_person(self):
-        try:
-            curs = self.__conn.cursor()
-            curs.execute(
-                "UPDATE NATURALPERSON SET SALARY = :SALARY, BIRTHDAY = :BIRTHDAY, GENDER = :GENDER WHERE PERSON_ID = :PERSON_ID",
-                {
-                    "SALARY": self.__pp.Salary,
-                    "BIRTHDAY": self.__pp.Birthday,
-                    "GENDER": self.__pp.Gender,
-                    "PERSON_ID": self.__pp.Id
-                }
-            )
-            return 1
-        except Exception as e:
-            print(f"__edit_natural_person error: {e}")
-            return -1
-
-    def edit_natural_person(self):
-        try:
-            res_person = self.__edit_person(self.__pp.Id, self.__pp.Name, self.__pp.Email)
-            if res_person == -1:
-                self.__conn.rollback()
-                return -1
-
-            res_natural = self.__edit_natural_person()
-            if res_natural == -1:
-                self.__conn.rollback()
-                return -1
-
-            self.__conn.commit()
-            return 1
-        except Exception as e:
-            print(f"edit_natural_person error: {e}")
+            return True
+        except sqlite3.Error as error:
+            print(f'Error: {error}')
             self.__conn.rollback()
-            return -1
-        
-    def get_natural_person_by_id(self):
-        query = '''
-            SELECT 
-                PERSON.ID, PERSON.NAME, PERSON.EMAIL,
-                NATURALPERSON.SALARY, NATURALPERSON.BIRTHDAY, NATURALPERSON.GENDER
-            FROM PERSON
-            INNER JOIN NATURALPERSON ON PERSON.ID = NATURALPERSON.PERSON_ID
-            WHERE PERSON.ID = :ID
-        '''
-        try:
-            cursor = self.__conn.cursor()
-            cursor.execute(query, {"ID": self.__pp.Id})
-            row = cursor.fetchone()
-            cursor.close()
+            return False
 
-            if row is None:
+    def insert_natural_person(self) -> bool: 
+        try:
+            if self.__conn is None:
+                raise ValueError('No connection!')
+            person_id = self.__insert_person()
+            if not person_id is None:
+                if self.__insert_natural_person(person_id):
+                    self.__conn.commit()
+                    return True
+            return False
+        finally:
+            ConnectionFactory().close_connection()
+            
+    def __update_person(self) -> bool: 
+        try:
+            cursor: Cursor  = self.__conn.cursor()
+            cursor.execute(
+                'UPDATE PERSON SET NAME = ?, STATUS = ? WHERE ID = ?', 
+                (self.__np.name, 'A' if self.__np.status else 'I', self.__np.id)
+            )
+            return True
+        except sqlite3.Error as error:
+            print(f'Error: {error}')
+            self.__conn.rollback()
+            return False
+    
+    def __update_natural_person(self) -> bool: 
+        try:
+            cursor: Cursor  = self.__conn.cursor()
+            cursor.execute('UPDATE NATURAL_PERSON SET SALARY = ?, BIRTHDAY = ?, GENDER = ? WHERE ID = ?', 
+                (
+                    self.__np.salary, 
+                    self.__np.birthday,
+                    self.__np.gender,
+                    self.__np.id
+                ,)
+            )
+            return True
+        except sqlite3.Error as error:
+            print(f'Error: {error}')
+            self.__conn.rollback()
+            return False
+
+    def update_natural_person(self) -> bool: 
+        try:
+            if self.__conn is None:
+                raise ValueError('No connection!')
+            result = self.__update_person()
+            if result:
+                if self.__update_natural_person():
+                    self.__conn.commit()
+                    return True
+            return False
+        finally:
+            ConnectionFactory().close_connection()
+            
+    def __delete_person(self) -> int: 
+        try:
+            cursor: Cursor  = self.__conn.cursor()
+            cursor.execute(
+                'DELETE FROM PERSON WHERE ID = ?', 
+                (self.__np.id,)
+            )
+            return True
+        except sqlite3.Error as error:
+            print(f'Error: {error}')
+            self.__conn.rollback()
+            return False
+    
+    def __delete_natural_person(self) -> int: 
+        try:
+            cursor: Cursor  = self.__conn.cursor()
+            cursor.execute(
+                'DELETE FROM NATURAL_PERSON WHERE ID = ?', 
+                (self.__np.id,)
+            )
+            return True
+        except sqlite3.Error as error:
+            print(f'Error: {error}')
+            self.__conn.rollback()
+            return False
+
+    def delete_natural_person(self) -> bool: 
+        try:
+            if self.__conn is None:
+                raise ValueError('No connection!')
+            person_id = self.__delete_natural_person()
+            if not person_id is None:
+                if self.__delete_person():
+                    self.__conn.commit()
+                    return True
+            return False
+        finally:
+            ConnectionFactory().close_connection()
+    
+    def get_natural_person_by_cpf(self) -> NaturalPerson | None:
+        try:
+            cursor: Cursor = self.__conn.cursor()
+            cursor.execute("""
+                SELECT
+                    PERSON.ID AS ID,
+                    PERSON.NAME AS NAME,
+                    PERSON.EMAIL AS EMAIL,
+                    PERSON.STATUS AS STATUS,
+                    NATURAL_PERSON.CPF AS CPF,
+                    NATURAL_PERSON.SALARY AS SALARY,
+                    NATURAL_PERSON.BIRTHDAY AS BIRTHDAY,
+                    NATURAL_PERSON.GENDER AS GENDER
+                FROM PERSON
+                INNER JOIN NATURAL_PERSON
+                    ON PERSON.ID = NATURAL_PERSON.PERSON_ID
+                WHERE NATURAL_PERSON.CPF = ?
+            """, (self.__np.cpf,))
+
+            natural_person = cursor.fetchone()
+            
+            if natural_person is None:
                 return None
-
-            return NaturalPerson(
-                Id=row[0],
-                Name=row[1],
-                Email=row[2],
-                Salary=row[3],
-                Birthday=row[4],
-                Gender=row[5]
+            
+            np = NaturalPerson(
+                id=natural_person[0],
+                name=natural_person[1],
+                email=natural_person[2],
+                status= True if natural_person[3] == 'A' else False,
+                cpf=natural_person[4],
+                salary=natural_person[5],
+                birthday=natural_person[6],
+                gender=natural_person[7]
             )
-        except Exception as e:
-            print(f"get_natural_person_by_id error: {e}")
+            return np
+        except sqlite3.Error as error:
+            print(f'Database error: {error}')
             return None
-
-    def __delete_person(self, id):
+        finally:
+            if self.__conn is not None:
+                ConnectionFactory().close_connection()
+                self.__conn = None
+                
+    def get_natural_person_by_name(self) -> NaturalPerson | None:
         try:
-            curs = self.__conn.cursor()
-            curs.execute('DELETE FROM PERSON WHERE ID = :ID', {"ID": id})
-            return 1
-        except Exception as e:
-            print(f"__delete_person error: {e}")
-            return -1
+            cursor: Cursor = self.__conn.cursor()
+            cursor.execute("""
+                SELECT
+                    PERSON.ID AS ID,
+                    PERSON.NAME AS NAME,
+                    PERSON.EMAIL AS EMAIL,
+                    PERSON.STATUS AS STATUS,
+                    NATURAL_PERSON.CPF AS CPF,
+                    NATURAL_PERSON.SALARY AS SALARY,
+                    NATURAL_PERSON.BIRTHDAY AS BIRTHDAY,
+                    NATURAL_PERSON.GENDER AS GENDER
+                FROM PERSON
+                INNER JOIN NATURAL_PERSON
+                    ON PERSON.ID = NATURAL_PERSON.PERSON_ID
+                WHERE PERSON.NAME LIKE ?
+            """, (f"{self.__np.name}%",))
 
-    def __delete_natural_person(self):
-        try:
-            curs = self.__conn.cursor()
-            curs.execute('DELETE FROM NATURALPERSON WHERE ID = :ID', {"ID": self.__pp.Id})
-            return 1
-        except Exception as e:
-            print(f"__delete_natural_person error: {e}")
-            return -1
-
-    def delete_natural_person(self):
-        try:
-            if self.__delete_natural_person() != 1:
-                self.__conn.rollback()
-                return -1
-            if self.__delete_person(self.__pp.Id) != 1:
-                self.__conn.rollback()
-                return -1
-            self.__conn.commit()
-            return 1
-        except Exception as e:
-            print(f"delete_natural_person error: {e}")
-            self.__conn.rollback()
-            return -1
-
-    def get_natural_person_by_name(self):
-        query = '''
-            SELECT 
-                p.ID, p.NAME, p.EMAIL,
-                np.SALARY, np.BIRTHDAY, np.GENDER
-            FROM PERSON p
-            INNER JOIN NATURALPERSON np ON p.ID = np.PERSON_ID
-            WHERE p.NAME LIKE :NAME
-        '''
-        try:
-            curs = self.__conn.cursor()
-            curs.execute(query, {"NAME": self.__pp.Name + '%'})
-            rows = curs.fetchall()
-            curs.close()
-
-            if not rows:
-                return []
-
-            people = []
-            for row in rows:
-                person = NaturalPerson(
-                    Id=row[0],
-                    Name=row[1],
-                    Email=row[2],
-                    Salary=row[3],
-                    Birthday=row[4],
-                    Gender=row[5]
+            natural_people = cursor.fetchall()
+            
+            if natural_people is None:
+                return None
+            
+            natural_people_result = []
+            
+            for natural_person in natural_people:
+                np = NaturalPerson(
+                    id=natural_person[0],
+                    name=natural_person[1],
+                    email=natural_person[2],
+                    status= True if natural_person[3] == 'A' else False,
+                    cpf=natural_person[4],
+                    salary=natural_person[5],
+                    birthday=natural_person[6],
+                    gender=natural_person[7]
                 )
-                people.append(person)
-
-            return people
-
-        except Exception as e:
-            print(f"get_natural_person_by_name: {e}")
-            raise
+                natural_people_result.append(np)
+            return natural_people_result
+        except sqlite3.Error as error:
+            print(f'Database error: {error}')
+            return []
+        finally:
+            if self.__conn is not None:
+                ConnectionFactory().close_connection()
+                self.__conn = None
